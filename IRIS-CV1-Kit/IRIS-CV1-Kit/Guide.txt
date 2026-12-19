@@ -1,0 +1,235 @@
+===============================================================================
+  IRIS-CV1  -  FLASHING KIT  (Windows)
+  Puts our own program onto the ACEBOTT car's two boards:
+    * MAIN board   = the ESP32 on the car's shield (Wi-Fi hotspot, motors, sensors)
+    * CAMERA board = the ESP32-CAM on the front bracket (video)
+  Read every step in order. Don't skip PART B (backup).
+  Total time: about 1 hour the first time.
+===============================================================================
+
+WHAT'S IN THIS FOLDER
+  START_HERE.txt          <- this guide
+  1_BACKUP\               backup_board.bat / restore_board.bat (save + restore the vendor app)
+  2_FIRMWARE\iris_main\   program for the MAIN board   (open iris_main.ino)
+  2_FIRMWARE\iris_cam\    program for the CAMERA board (open iris_cam.ino)
+  3_LIBRARIES\            ESP32Servo.zip (the vendor's version - must use this one)
+  4_DRIVERS\CH340\        USB driver, only if Windows doesn't recognise the board
+  5_VENDOR_ORIGINAL\      the vendor's original app program (second way back)
+  6_EXTRAS\               dashboard page, Python test tools, technical notes
+
+NETWORK NAME + PASSWORD (already set; both boards must match)
+  Wi-Fi name:  IRIS-CV1
+  Password:    iriscv1-change-me
+  (To change it, edit AP_PASS in 2_FIRMWARE\iris_main\config.h AND WIFI_PASS in
+   2_FIRMWARE\iris_cam\iris_cam.ino - exactly the same text, 8+ characters.)
+
+IMPORTANT BEFORE YOU START
+  * Unzip this folder first (right-click the .zip > Extract All). Don't run
+    anything from inside the .zip.
+  * The camera's 4-WIRE CABLE (red/white/blue/black, from the shield to the camera)
+    must be UNPLUGGED whenever you backup or upload either board. Plug it back at the end.
+  * Use a USB cable that carries data (the one from the kit). Many phone cables
+    are charge-only and the PC won't see the board.
+
+
+-------------------------------------------------------------------------------
+PART A - INSTALL THE SOFTWARE  (one time, ~20 min)
+-------------------------------------------------------------------------------
+A1. Install Arduino IDE
+    - Go to  https://www.arduino.cc/en/software
+    - Download "Windows  Win 10 and newer, 64 bits" (click JUST DOWNLOAD).
+    - Run the installer with the default options. If Windows asks to install
+      USB drivers, click Install / Yes.
+    - Open Arduino IDE.
+
+A2. Tell Arduino where to get the ESP32 boards
+    - File > Preferences
+    - In "Additional boards manager URLs" paste this (one line):
+        https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+    - Click OK.
+
+A3. Install ESP32 board support  -- VERSION 2.0.11 ONLY --
+    - Click the BOARDS MANAGER icon on the left (2nd icon, looks like a board),
+      or Tools > Board > Boards Manager.
+    - Search:  esp32
+    - Find "esp32 by Espressif Systems".
+    - In its version drop-down choose  2.0.11  then click INSTALL.
+      (Do NOT install 3.x - our code and the vendor libraries need 2.0.11.)
+    - Wait until it finishes (big download, 5-15 min).
+
+A4. Install 3 libraries
+    a) Sketch > Include Library > Add .ZIP Library...
+       choose  3_LIBRARIES\ESP32Servo.zip  > Open.   ("Library installed")
+    b) Click the LIBRARY MANAGER icon on the left (3rd icon, looks like books).
+       Search  WebSockets   -> install the one "by Markus Sattler".
+    c) Search  ArduinoJson  -> install the one "by Benoit Blanchon" (newest 7.x).
+       If a box asks about installing dependencies, click INSTALL ALL.
+    (Do NOT also install "ESP32Servo" from the Library Manager - keep the zip one.)
+
+A5. Check Windows sees the board
+    - Plug the MAIN board into the PC by USB.
+    - Arduino IDE: Tools > Port  ->  a "COMx" port should appear (e.g. COM5).
+      Write the number down.
+    - Not there? Open Device Manager > "Ports (COM & LPT)". If you see
+      "Unknown device" or nothing new: run  4_DRIVERS\CH340\SETUP.EXE > INSTALL,
+      then unplug and re-plug the board.
+
+
+-------------------------------------------------------------------------------
+PART B - BACKUP THE VENDOR APP  (do NOT skip - this is the only way back for the camera)
+-------------------------------------------------------------------------------
+Uploading our program REPLACES what is on each board. These steps save a copy first.
+
+B1. MAIN board
+    - Camera's 4-wire cable unplugged. Main board connected by USB.
+    - Close Arduino IDE's Serial Monitor if it is open (it blocks the port).
+    - Double-click  1_BACKUP\backup_board.bat
+      (If Windows shows "Windows protected your PC": More info > Run anyway.)
+    - Type 1, Enter. Type the COM port (e.g. COM5), Enter.
+    - Wait ~2 min until you see   [OK] BACKUP SAVED
+      A file like  main_vendor_backup_20261124_153000.bin  appears in 1_BACKUP.
+    - "Could not talk to the board"? Check the COM port. If the board has a BOOT
+      button, hold it down while the script says "Checking the board...".
+
+B2. CAMERA board
+    - Take the camera off the bracket if needed, 4-wire cable unplugged.
+    - Connect it to the PC with the USB board/adapter that came with it.
+      Its COM port is usually a NEW number - check Tools > Port in Arduino IDE.
+    - Run backup_board.bat again, type 2 and the camera's COM port.
+    - When it asks, put the camera in DOWNLOAD MODE:
+        USB base board with buttons:  hold IO0, press and release RST, release IO0
+        USB adapter with wires:       wire IO0 to GND (jumper), then press RST
+      (It asks twice - do it both times.)
+    - Wait for  [OK] BACKUP SAVED  ->  camera_vendor_backup_....bin
+
+B3. Copy BOTH .bin files somewhere safe (Google Drive / USB stick) and send them
+    to Anish. Keep them inside 1_BACKUP too (restore_board.bat looks there).
+
+
+-------------------------------------------------------------------------------
+PART C - UPLOAD TO THE MAIN BOARD
+-------------------------------------------------------------------------------
+C1. Camera 4-wire cable unplugged. Main board connected by USB.
+C2. Arduino IDE: File > Open > 2_FIRMWARE\iris_main\iris_main.ino
+    Four tabs open: iris_main.ino, config.h, dashboard_html.h, drive_math.h. Don't edit them.
+C3. Tools menu:
+      Board         -> esp32 -> "ESP32 Dev Module"
+      Port          -> the main board's COM port
+      Upload Speed  -> 460800   (use 115200 if uploads fail)
+    Leave everything else as it is.
+C4. Click UPLOAD (the -> arrow button, top left).
+    - First time it compiles for 1-3 minutes. That's normal.
+    - Success looks like:   Writing at 0x000... (100 %)   then   Hard resetting via RTS pin...
+    - Stuck on "Connecting........_____"? Hold the board's BOOT button (if it has
+      one) until the percentages start.
+C5. Check it runs: Tools > Serial Monitor, set the speed (right side) to 115200,
+    press the board's reset (EN/RST) button. You should see:
+      iris-main 1.0 ready. Join Wi-Fi "IRIS-CV1" and open http://192.168.4.1/
+    and hear two short beeps.
+
+
+-------------------------------------------------------------------------------
+PART D - UPLOAD TO THE CAMERA BOARD
+-------------------------------------------------------------------------------
+D1. Camera connected to the PC with its USB board/adapter, 4-wire cable unplugged.
+D2. File > Open > 2_FIRMWARE\iris_cam\iris_cam.ino   (opens in a new window - use that one)
+D3. Tools menu:
+      Board            -> esp32 -> "AI Thinker ESP32-CAM"
+      Partition Scheme -> "Huge APP (3MB No OTA/1MB SPIFFS)"
+      Port             -> the camera's COM port
+D4. Put the camera in DOWNLOAD MODE (see B2), then click UPLOAD.
+D5. When it says "Hard resetting via RTS pin...":
+      remove the IO0-GND jumper if you used one, then press RST on the camera.
+D6. Serial Monitor at 115200 shows:
+      [cam] IRIS-CV1 camera booting
+      [wifi] joining "IRIS-CV1" ...
+    If the car's main board is switched on nearby, you'll then see:
+      [wifi] connected. CAM IP: 192.168.4.100  stream: http://192.168.4.100:81/stream
+    ("could not join yet ... will keep retrying" just means the car is off - fine.)
+D7. Put the camera back on the bracket and PLUG THE 4-WIRE CABLE BACK IN
+    (it powers the camera on the car).
+
+
+-------------------------------------------------------------------------------
+PART E - FIRST TEST DRIVE  (no cables to the PC needed)
+-------------------------------------------------------------------------------
+E1. Unplug USB. Battery switch ON -> two beeps. Wait ~10 seconds for the camera.
+E2. On a laptop or phone: join Wi-Fi  IRIS-CV1  (password above).
+    It will say "No internet" - that's expected, STAY connected.
+    Phones: turn off mobile data, or tap "keep using this network".
+E3. Open a browser and go to   http://192.168.4.1
+    - Top right shows  LINK UP.  The camera picture fills the screen.
+    - "NO SIGNAL" = camera not reachable yet (wait, or see Troubleshooting).
+E4. LIFT THE CAR so the wheels are off the ground.
+    Click TOOLS (top right) -> WHEEL TEST. Hold FWD for each wheel (M1..M4).
+    Each wheel should turn the way that would roll the car FORWARD.
+    Write down any wheel that turns backwards.
+E5. Put it on the floor with space around it:
+      joystick / W A S D = move + slide sideways, the side buttons / Q E = rotate,
+      G1-G5 or keys 1-5 = gears, red STOP or Space = stop.
+    Try every gear. Close the browser tab while it's driving - the car must stop
+    by itself within half a second.
+E6. Tell Anish: what worked, which wheel (if any) was backwards, whether the
+    video showed, and anything odd (a photo of the Serial Monitor helps).
+
+
+-------------------------------------------------------------------------------
+PART E2 - LANE FOLLOW + PARK  (runs on a laptop, optional for the flasher)
+-------------------------------------------------------------------------------
+    These two modes need a laptop on the IRIS-CV1 Wi-Fi running the autopilot:
+      1. Install Python 3 from https://www.python.org/downloads/ (tick
+         "Add python.exe to PATH" in the installer).
+      2. Open a Command Prompt in 6_EXTRAS and run:
+           py -m pip install -r tools\requirements.txt
+           py tools\autopilot.py
+      3. Press LANE FOLLOW or PARK on the phone. The video moves to the laptop
+         (it draws the lane lines and the centre it steers for); STOP gives
+         the video back to the phone.
+    Details: 6_EXTRAS\SETUP.md section 6.
+
+
+-------------------------------------------------------------------------------
+PART F - PUTTING THE VENDOR APP BACK (if needed)
+-------------------------------------------------------------------------------
+Way 1 (exact copy, both boards):
+    Double-click 1_BACKUP\restore_board.bat, pick the main_... or camera_... file,
+    type the COM port, type YES. Camera needs DOWNLOAD MODE first; main board
+    needs the 4-wire cable unplugged. Then press RST / power-cycle the car.
+Way 2 (main board only, if the backup is missing):
+    Add these with Sketch > Include Library > Add .ZIP Library:
+      5_VENDOR_ORIGINAL\libraries\ACB_SmartCar_V2.zip, EspSoftwareSerial.zip, ultrasonic.zip
+    Open 5_VENDOR_ORIGINAL\4.4.2APPControlCar2\4.4.2APPControlCar2.ino,
+    Board "ESP32 Dev Module", Upload.
+
+
+-------------------------------------------------------------------------------
+TROUBLESHOOTING
+-------------------------------------------------------------------------------
+"esp32 ... not found" / no ESP32 boards in the list
+    -> A2 + A3 not done, or the IDE needs a restart.
+Compile error mentioning WebSocketsServer.h or ArduinoJson.h
+    -> A4 b/c not done.
+Compile error mentioning ESP32Servo / ESP32PWM
+    -> Use the ESP32Servo.zip from 3_LIBRARIES; uninstall any other ESP32Servo.
+Errors after accidentally installing esp32 3.x
+    -> Boards Manager: choose 2.0.11 in the drop-down and click INSTALL (it replaces 3.x).
+"Failed to connect to ESP32" / "Connecting....____"
+    -> right COM port? Serial Monitor closed? 4-wire cable unplugged?
+       Main board: hold BOOT. Camera: redo download mode (IO0 + RST).
+       Try Upload Speed 115200. Try another USB cable/port.
+"Port busy" / "Access denied"
+    -> close the Serial Monitor (and any other program using the port), re-plug USB.
+Camera Serial Monitor: "camera init failed"
+    -> the flat ribbon cable of the camera isn't fully seated, or the wrong Board
+       was picked (must be AI Thinker ESP32-CAM).
+Camera keeps restarting on the car ("Brownout detector was triggered")
+    -> charge the batteries. Tell Anish if it continues.
+Browser can't open 192.168.4.1
+    -> make sure the device is still on the IRIS-CV1 Wi-Fi (phones sometimes jump
+       back to mobile data / another Wi-Fi). Type http:// in front.
+LINK UP but NO SIGNAL for the video
+    -> only ONE device can watch the camera at a time - close other tabs.
+       Check the camera Serial Monitor shows "connected. CAM IP: 192.168.4.100".
+Car doesn't move but the page is connected
+    -> battery switch ON and charged? Look at the WHEELS numbers on the page:
+       numbers but no movement = power/wiring; all zeros = a mode is on or no command.
